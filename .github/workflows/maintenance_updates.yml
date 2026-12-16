@@ -33,10 +33,10 @@ jobs:
       probe: ${{ steps.check.outputs.probe }}
       count: ${{ steps.check.outputs.count }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/state
           key: maintenance-updates-${{ github.run_id }}
@@ -48,7 +48,7 @@ jobs:
         run: |
           python3 helper-scripts/ci/updates.py check --state "${RUNNER_TEMP}/state/state.json" \
             --output "${RUNNER_TEMP}/check.json"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: check
           path: ${{ runner.temp }}/check.json
@@ -70,12 +70,12 @@ jobs:
     env:
       NAME: ${{ matrix.name }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Fresh build, vulnerabilities and version
         run: python3 helper-scripts/ci/updates.py probe --name "${NAME}" --output "probe-${NAME}.json"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: probe-${{ matrix.name }}
           path: probe-${{ matrix.name }}.json
@@ -95,20 +95,20 @@ jobs:
       action: ${{ steps.collect.outputs.action }}
       digest: ${{ steps.collect.outputs.digest }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/heads/staging
           path: staging
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: check
           path: ${{ runner.temp }}
       # A failed test build leaves no result, updates.py counts it as failed and tries again after a day.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.check.outputs.count != '0'
         continue-on-error: true
         with:
@@ -125,12 +125,12 @@ jobs:
           python3 helper-scripts/ci/updates.py collect --check "${RUNNER_TEMP}/check.json" \
             --probes "${RUNNER_TEMP}/probes" --staging staging --state "${RUNNER_TEMP}/state/state.json" \
             --plan "${RUNNER_TEMP}/plan.json"
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: ${{ !cancelled() && steps.collect.outputs.state == 'changed' }}
         with:
           path: ${{ runner.temp }}/state
           key: maintenance-updates-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.collect.outputs.action != 'none'
         with:
           name: plan
@@ -147,14 +147,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: plan
           path: ${{ runner.temp }}
-      - uses: actions/create-github-app-token@v3
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app
         with:
           client-id: ${{ vars.MAINT_APP_CLIENT_ID }}

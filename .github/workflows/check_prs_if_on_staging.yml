@@ -11,7 +11,7 @@ jobs:
     if: github.event.pull_request.base.ref != 'staging' && github.event.pull_request.head.repo.full_name != github.repository
     steps:
       - name: Send message
-        uses: thollander/actions-comment-pull-request@v3.0.1
+        uses: thollander/actions-comment-pull-request@24bffb9b452ba05a4f3f77933840a6a841d1b32b # v3.0.1
         with:
           github-token: ${{ secrets.CHECKIFPRISSTAGING_ACTION_PAT }}
           message: |

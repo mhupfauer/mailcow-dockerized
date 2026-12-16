@@ -43,7 +43,7 @@ jobs:
       run_id: ${{ steps.check.outputs.run_id }}
       images_digest: ${{ steps.check.outputs.images_digest }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Ready to publish
@@ -68,7 +68,7 @@ jobs:
       PR: ${{ needs.check.outputs.pr }}
       HEAD_SHA: ${{ needs.check.outputs.head }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -81,7 +81,7 @@ jobs:
           fi
           python3 helper-scripts/ci/images.py detect --base HEAD --head "${HEAD_SHA}" > "${RUNNER_TEMP}/expected.json"
           python3 helper-scripts/ci/publish.py changes --base HEAD --head "${HEAD_SHA}" > "${RUNNER_TEMP}/changes.json"
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: images
           path: ${{ runner.temp }}/ci
@@ -108,7 +108,7 @@ jobs:
         run: |
           docker login ghcr.io -u "${REGISTRY_USER}" --password-stdin <<< "${REGISTRY_PASSWORD}"
           python3 helper-scripts/ci/publish.py promote --images "${RUNNER_TEMP}/images.json"
-      - uses: actions/create-github-app-token@v3
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app
         with:
           client-id: ${{ vars.MAINT_APP_CLIENT_ID }}
