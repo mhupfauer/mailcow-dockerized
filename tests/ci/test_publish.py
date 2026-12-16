@@ -22,6 +22,8 @@ MASTER = "d" * 40
 DIGEST = "sha256:" + "c" * 64
 LIST = "sha256:" + "e" * 64
 BOT_LOGIN = "mailcow-maintenance[bot]"
+# Who pushed the head commit, see ci_run
+PUSHER = "kai"
 CI_TREES = {".github": "1" * 40, "helper-scripts/ci": "2" * 40, "helper-scripts/dev_tests": "3" * 40, "tests/ci": "4" * 40}
 
 
@@ -73,7 +75,7 @@ def pull(number=12, sha=HEAD, ref="maint/nginx", labels=(), draft=False, repo=RE
 def ci_run(id=102, created="2026-12-14T11:00:00Z", conclusion="success", sha=HEAD, branch="maint/nginx", **changes):
     return dict({"id": id, "created_at": created, "status": "completed", "conclusion": conclusion, "event": "push",
                  "head_sha": sha, "head_branch": branch, "head_repository": {"full_name": REPO},
-                 "path": ".github/workflows/maintenance_ci.yml"}, **changes)
+                 "path": ".github/workflows/maintenance_ci.yml", "actor": {"login": PUSHER}}, **changes)
 
 
 def ci_jobs(digest=LIST, attempt=1, images="success", stack="success"):
@@ -190,6 +192,23 @@ class CheckTest(unittest.TestCase):
             outputs, reason = self.run_check()
             self.assertEqual(outputs, {"ready": "false"}, reviews)
             self.assertIn("no approval", reason)
+
+    def test_who_pushed_the_head_cannot_approve_it(self):
+        for login in ("lynn", "Lynn"):
+            self.gh.add("GET", "/actions/workflows/maintenance_ci.yml/runs",
+                        {"workflow_runs": [ci_run(actor={"login": login}, triggering_actor={"login": "niklas"})]})
+            outputs, reason = self.run_check()
+            self.assertEqual(outputs, {"ready": "false"})
+            self.assertEqual(reason, f"#12: approved only by {login}, who pushed {HEAD[:12]}, another maintainer has to approve")
+        self.gh.add("GET", "/pulls/12/reviews", [review("lynn", "APPROVED"), review("niklas", "APPROVED")])
+        outputs, reason = self.run_check()
+        self.assertEqual((outputs["pr"], reason), ("12", "#12: approved by niklas"))
+
+    def test_a_ci_run_without_its_pusher_is_not_published(self):
+        for actor in (None, {}, {"login": None}, {"login": "a b"}, {"login": "-x"}):
+            self.gh.add("GET", "/actions/workflows/maintenance_ci.yml/runs", {"workflow_runs": [ci_run(actor=actor)]})
+            outputs, reason = self.run_check()
+            self.assertEqual((outputs, reason), ({"ready": "false"}, f"#12: the CI run of {HEAD[:12]} does not say who pushed it"), actor)
 
     def test_label_staging_is_never_published(self):
         self.gh.add("GET", "/pulls", [pull(labels=["staging"])])

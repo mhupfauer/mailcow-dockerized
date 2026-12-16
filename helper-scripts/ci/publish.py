@@ -264,6 +264,10 @@ class Check:
         digest, problem = sealed_list(self.gh, latest["id"])
         if problem:
             return self.stop(problem)
+        # The actor of a push run is who pushed head_sha (a re-run keeps it, triggering_actor is who re-ran it).
+        pusher = (latest.get("actor") or {}).get("login")
+        if not isinstance(pusher, str) or not LOGIN_RE.fullmatch(pusher):
+            return self.stop(f"the CI run of {head_sha[:12]} does not say who pushed it")
 
         latest_review = {}
         for review in self.gh.paginate(f"/pulls/{number}/reviews"):
@@ -276,6 +280,12 @@ class Check:
         approved = sorted(u for u, r in latest_review.items()
                           if r["state"] == "APPROVED" and r.get("commit_id") == head_sha and self.maintainer(u)
                           and all(timestamp(r.get("submitted_at")) > time for time in reopened))
+        # Two people for every publish: who pushed the head commit cannot approve it, also on a pull request that
+        # somebody else opened (as GitHub's "Require approval of the most recent reviewable push").
+        others = [u for u in approved if u.casefold() != pusher.casefold()]
+        if approved and not others:
+            return self.stop(f"approved only by {pusher}, who pushed {head_sha[:12]}, another maintainer has to approve")
+        approved = others
         if not approved:
             return self.stop(f"no approval of a maintainer for {head_sha[:12]}")
         if not self.auto_merge and self.handed_over(number, head_sha):
