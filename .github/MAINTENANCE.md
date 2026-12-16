@@ -203,3 +203,32 @@ A new push after the approval needs a new approval.
 - Publish runs wait for each other. GitHub keeps only the newest waiting run, that is enough because every run
   looks at all open maintenance pull requests.
 - A closed `maint/updates` pull request comes back within the hour as long as there is something to update. Use `hold` instead.
+
+## Repository settings
+
+The checks of the workflows rely on these settings. Without them an account with write access, or a workflow on any
+branch, gets around them. Check them before the first run and whenever roles, apps or tokens change. Admins can
+change all of this, the lane guards against write accounts and moved dependencies, not against admins.
+
+- Environment `release`: deployment branches limited to `master` (selected branches, no tags). It alone holds the
+  secrets `GHCR_PUSH_TOKEN` and `MAINT_APP_PRIVATE_KEY`, there is no copy as repository or organization secret.
+  Without the branch rule any workflow pushed to any branch could name `environment: release` and read them.
+  All jobs with this environment run from `master` (schedule, `workflow_run`, start by hand on `master`).
+- Packages: the workflows of this repository may write `ghcr.io/mailcow/ci` only. The released packages
+  (`ghcr.io/mailcow/<image>`, `backup`) do not inherit access from the repository and give it no role under
+  "Manage Actions access", only the account of `GHCR_PUSH_TOKEN` writes them. Otherwise the `packages: write` of the
+  CI of any `maint/*` push could overwrite released tags.
+- `GHCR_PUSH_TOKEN`: a classic token of a dedicated account (`GHCR_PUSH_USER`) with the scope `write:packages` only
+  (ghcr.io takes no fine-grained tokens), write access to the mailcow packages and nothing else. Rotate it regularly.
+- GitHub App of the bot (`MAINT_APP_CLIENT_ID`, `MAINT_BOT_LOGIN` = `<app-slug>[bot]`): installed on this repository
+  only, with the repository permissions Contents and Pull requests (read and write) and Metadata (read). No Workflows,
+  Actions or Administration permission: without Workflows GitHub refuses pushes of the app that change
+  `.github/workflows`. The app needs no bypass of the branch rulesets below.
+- Rulesets for `master` and `staging`: pull request with one approval, dismiss stale approvals, approval of the most
+  recent push, no force push, no deletion. `staging` needs this as much as `master`, every push to it publishes its
+  open tags (`staging_publish.yml`).
+- Ruleset for the release tags (`20*`): no update or deletion, creation only by maintainers and the app (bypass
+  list, publish creates the release). A tag that moves would change a release, a tag created ahead of publish blocks
+  its release.
+- Actions: default workflow permissions read only, "Allow GitHub Actions to create and approve pull requests" off,
+  approval required to run workflows of outside contributors (`staging_check.yml` builds their pull requests).
