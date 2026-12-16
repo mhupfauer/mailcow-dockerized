@@ -6,7 +6,8 @@
 
 set -euo pipefail
 
-TRIVY_IMAGE="aquasec/trivy:0.77.0"
+# Pinned by digest, Renovate updates both. Trivy images were replaced by malicious ones once (March 2026).
+TRIVY_IMAGE="aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
 CACHE="${TRIVY_CACHE_DIR:-${HOME}/.cache/mailcow-trivy}"
 
 image="${1:-}"

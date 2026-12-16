@@ -116,9 +116,18 @@
       "customType": "regex",
       "description": "Trivy for the maintenance workflows",
       "managerFilePatterns": ["/^helper-scripts/ci/trivy\\.sh$/"],
-      "matchStrings": ["TRIVY_IMAGE=\"aquasec/trivy:(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "matchStrings": ["TRIVY_IMAGE=\"aquasec/trivy:(?<currentValue>\\d+\\.\\d+\\.\\d+)@(?<currentDigest>sha256:[0-9a-f]{64})\""],
       "datasourceTemplate": "docker",
       "depNameTemplate": "aquasec/trivy",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "BuildKit of the image builds in the workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["BUILDKIT_IMAGE: moby/buildkit:(?<currentValue>v\\d+\\.\\d+\\.\\d+)@(?<currentDigest>sha256:[0-9a-f]{64})"],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "moby/buildkit",
       "versioningTemplate": "docker"
     }
   ],
@@ -147,6 +156,10 @@
     {
       "matchDepNames": ["Zuplu/postfix-tlspol"],
       "groupName": "postfix-tlspol"
+    },
+    {
+      "matchDepNames": ["moby/buildkit"],
+      "groupName": "BuildKit"
     },
     {
       "description": "Patch updates of these come from the update bot on master and reach staging with the back-merge, see .github/MAINTENANCE.md",
