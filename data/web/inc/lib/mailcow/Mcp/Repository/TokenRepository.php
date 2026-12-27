@@ -16,18 +16,20 @@ class TokenRepository extends Repository
     /**
      * The token's mailbox (active, of an active domain, not shared: nobody logs in to a shared mailbox), its protocol
      * access and its grant for the agent. Without a grant the token is worth nothing: a token refresh that ran while
-     * the agent was disconnected may store new tokens afterwards.
+     * the agent was disconnected may store new tokens afterwards. Nor is it without the user ACL "mcp".
      */
     private const MAILBOX_TOKEN = "SELECT `t`.`user_id`, `t`.`client_id`, UNIX_TIMESTAMP(`t`.`expires`) AS `expires_ts`,
-              `c`.`client_name`, `m`.`name`,
+              `c`.`client_name`, `o`.`redirect_uri`, `m`.`name`,
               COALESCE(JSON_VALUE(`m`.`attributes`, '$.imap_access'), '1') AS `imap_access`,
               COALESCE(JSON_VALUE(`m`.`attributes`, '$.smtp_access'), '1') AS `smtp_access`,
               `g`.`can_modify`, `g`.`can_send`
             FROM `oauth_access_tokens` `t`
             JOIN `mcp_clients` `c` ON `c`.`client_id` = `t`.`client_id`
+            JOIN `oauth_clients` `o` ON `o`.`client_id` = `t`.`client_id`
             JOIN `mailbox` `m` ON `m`.`username` = `t`.`user_id` AND `m`.`active` = '1'
               AND COALESCE(JSON_VALUE(`m`.`attributes`, '$.shared'), '0') != '1'
             JOIN `domain` `d` ON `d`.`domain` = `m`.`domain` AND `d`.`active` = '1'
+            JOIN `user_acl` `a` ON `a`.`username` = `m`.`username` AND `a`.`mcp` = 1
             JOIN `mcp_grants` `g` ON `g`.`username` = `t`.`user_id` AND `g`.`client_id` = `t`.`client_id`";
 
     /**

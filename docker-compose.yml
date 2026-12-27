@@ -1,5 +1,5 @@
 # Version of the database schema
-x-db-version: &db_version DB_VERSION=28122026_0015
+x-db-version: &db_version DB_VERSION=28122026_0030
 
 services:
 
@@ -186,7 +186,7 @@ services:
         - SKIP_SOGO=${SKIP_SOGO:-n}
         - SKIP_MCP=${SKIP_MCP:-y}
         - MCP_BASE_URL=${MCP_BASE_URL:-}
-        - MCP_DENY_IMPERSONATED_CONSENT=${MCP_DENY_IMPERSONATED_CONSENT:-n}
+        - MCP_DENY_IMPERSONATED_CONSENT=${MCP_DENY_IMPERSONATED_CONSENT:-y}
         - MCP_ALLOWED_REDIRECT_HOSTS=${MCP_ALLOWED_REDIRECT_HOSTS:-}
         - MCP_AUDIT_RETENTION_DAYS=${MCP_AUDIT_RETENTION_DAYS:-90}
         - HTTPS_PORT=${HTTPS_PORT:-443}
@@ -484,6 +484,8 @@ services:
         mcp-network:
           aliases:
             - nginx
+            # only here: bootstrap.py finds its address on this network by this name
+            - nginx-mcp
 
     acme-mailcow:
       depends_on:

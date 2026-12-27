@@ -13,15 +13,19 @@ SKIP_MCP=n
 #MCP_BASE_URL=https://mail.example.org
 # optional: days to keep the audit log (default 90)
 MCP_AUDIT_RETENTION_DAYS=90
-# optional: only agents that return to these hosts may register (comma separated; localhost covers local
-# agents on any port). Empty: every agent may register.
+# optional: only agents that return to these hosts may register and work (comma separated; localhost covers local
+# agents on any port). Empty: every agent may. Connected agents that return elsewhere lose their access.
 #MCP_ALLOWED_REDIRECT_HOSTS=claude.ai
-# optional: admins logged in as a mailbox ("login as") may not connect agents to it
-MCP_DENY_IMPERSONATED_CONSENT=n
+# admins logged in as a mailbox ("login as") may not connect agents to it (default y)
+MCP_DENY_IMPERSONATED_CONSENT=y
 ```
 
 Then `docker compose up -d`. After a manual `git pull` (without `update.sh`), also run
 `docker compose restart dovecot-mailcow postfix-mailcow php-fpm-mailcow`: they would not listen on the new ports.
+
+Which mailboxes may use agents is a user permission, "Connect AI agents (MCP)", next to the one for app passwords (ACL of
+the mailbox and mailbox templates, `mcp` in the API). It is on by default. Without it a mailbox cannot connect agents, and
+connected ones stop working until it is back.
 
 If you attach nginx-mailcow to further Docker networks (a reverse proxy network, for example), containers there reach
 its ports 9083, 11993 and 592 while the MCP server is on. All three require a valid MCP token or mail login.
@@ -39,12 +43,14 @@ The server is an OAuth 2.1 protected resource. Its authorization server is mailc
 | Token | `/oauth/token` |
 
 1. The agent registers itself, or an admin adds a client for it. A client nobody connects within an hour is removed, when
-   the next one registers or overnight (at most 30 of them per IPv4 /24 or IPv6 /48, 1000 in total). Once a mailbox
-   permitted it, it stays until an admin deletes it, because one client can serve a whole company.
+   the next one registers or overnight. There are at most 30 of them per public IPv4 /24 or IPv6 /48 and 1000 in total;
+   then a new one replaces the oldest of the network that has the most. Once a mailbox permitted it, it stays until an
+   admin deletes it, because one client can serve a whole company.
 2. The user logs in to mailcow (with any 2FA setup or password change that is required) and permits access on the
-   consent page. It names where the agent returns to first: the agent picks its own name, so the name alone proves
-   nothing. Reading is always allowed; changing mail and sending mail are two checkboxes, unticked by default. To change
-   them later, the user connects the agent again.
+   consent page. An invalid request ends in an error page and never redirects to the agent: anyone can register one, so
+   mailcow would forward to any address. The consent page names where the agent returns to first: the agent picks its own
+   name, so the name alone proves nothing. Reading is always allowed; changing mail and sending mail are two checkboxes,
+   unticked by default. To change them later, the user connects the agent again.
 3. The agent gets an access token for the MCP server. Tokens of other OAuth2 apps are refused.
 
 A shared mailbox has no login, so no agent either. Renaming a mailbox disconnects its agents.
@@ -77,11 +83,14 @@ With `MCP_ALLOWED_REDIRECT_HOSTS` set, add `chatgpt.com` or `vertexaisearch.clou
   login read-only, in the user's own and in shared folders (`data/conf/dovecot/auth/mcp-read*.acl`; with "send mail", mail
   can be added, for the copy in Sent). Without "send mail", there is no login at Postfix.
 - **Own network.** mcp-mailcow shares an internal network with nginx only, which forwards the two mail ports. nginx's
-  internal ports 8081, 9081 and 9082 refuse it. As in every Docker network, it can still reach services that listen on
-  all addresses of the host itself, unless a firewall blocks them.
+  public ports and its internal ports 8081, 9081 and 9082 refuse it. As in every Docker network, it can still reach
+  services that listen on all addresses of the host itself, unless a firewall blocks them.
 - **What a compromised mcp-mailcow could do:** use the mailboxes whose agents are calling it and the folders shared
-  with them, but no others, and only with the permissions of those agents. It could do so without audit entries, and send
-  nginx a false client address (`X-Forwarded-For` is trusted from private networks), which affects logs and bans.
+  with them, but no others, and only with the permissions of those agents. It could do so without audit entries,
+  or with a false client address in them.
+- **Limits per mailbox,** for all its agents together, so that no user can keep the server from the others: 120 tool calls
+  a minute, 4 at the same time, 1 of them reading a full message (`mailcow_mcp/limits.py`). More calls at the same time wait
+  up to a minute. Calls refused by a limit do nothing and are not in the audit log.
 - **Disconnecting** an agent, or deleting it as an admin, ends its access at once. Changing the password does not: like
   app passwords, agents stay connected until they are disconnected. When a token only expires, a login
   Dovecot already verified stays usable for up to 5 minutes.
@@ -117,7 +126,7 @@ they send, move or delete mail.
 
 ## Audit log
 
-Every tool call, connect and disconnect is logged with user, agent, tool, result and client IP, without message
+Every tool call that runs, connect and disconnect is logged with user, agent, tool, result and client IP, without message
 contents. For sent mail, all recipients are listed. A call is recorded before it runs and gets its result afterwards; if
 it cannot be recorded, it does not run. Entries older than `MCP_AUDIT_RETENTION_DAYS` are deleted once a day, and those
 of a mailbox together with the mailbox.
